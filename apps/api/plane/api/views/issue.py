@@ -39,7 +39,9 @@ from drf_spectacular.utils import (
     OpenApiResponse,
     OpenApiExample,
     OpenApiRequest,
+    OpenApiParameter,
 )
+from drf_spectacular.types import OpenApiTypes
 
 # Module imports
 from plane.api.serializers import (
@@ -339,9 +341,12 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
     serializer_class = IssueSerializer
     use_read_replica = True
 
-    def get_queryset(self):
+    def get_queryset(self, include_all=False):
+        # include_all: also archived, intake (triage) and draft work items and those of an archived
+        # project, i.e. every work item that is not deleted
+        manager = Issue.objects if include_all else Issue.issue_objects
         return (
-            Issue.issue_objects.annotate(
+            manager.annotate(
                 sub_issues_count=Issue.issue_objects.filter(parent=OuterRef("id"))
                 .order_by()
                 .annotate(count=Func(F("id"), function="Count"))
@@ -370,6 +375,16 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
             ORDER_BY_PARAMETER,
             FIELDS_PARAMETER,
             EXPAND_PARAMETER,
+            OpenApiParameter(
+                name="include_all",
+                type=OpenApiTypes.BOOL,
+                location=OpenApiParameter.QUERY,
+                required=False,
+                description=(
+                    "Also list archived, intake (triage) and draft work items and those of an archived "
+                    "project: every work item that is not deleted. Defaults to false."
+                ),
+            ),
         ],
         responses={
             200: create_paginated_response(
@@ -423,6 +438,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
         # Restricted guests (GUEST role, guest_view_all_features disabled) may
         # only see work items they created -- mirrors IssueViewSet.list.
         restricted_guest = is_restricted_guest(request.user.id, project_id, slug)
+        include_all = request.GET.get("include_all", "false").lower() in ("true", "1")
 
         # Custom ordering for priority and state
         priority_order = ["urgent", "high", "medium", "low", "none"]
@@ -438,7 +454,7 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
         )
 
         issue_queryset = (
-            self.get_queryset()
+            self.get_queryset(include_all=include_all)
             .annotate(
                 cycle_id=Subquery(
                     CycleIssue.objects.filter(issue=OuterRef("id"), deleted_at__isnull=True).values("cycle_id")[:1]
@@ -461,7 +477,9 @@ class IssueListCreateAPIEndpoint(BaseAPIView):
             )
         )
 
-        total_issue_queryset = Issue.issue_objects.filter(project_id=project_id, workspace__slug=slug)
+        total_issue_queryset = (Issue.objects if include_all else Issue.issue_objects).filter(
+            project_id=project_id, workspace__slug=slug
+        )
 
         if restricted_guest:
             issue_queryset = issue_queryset.filter(created_by=request.user)
