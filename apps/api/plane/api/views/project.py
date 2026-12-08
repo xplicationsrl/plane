@@ -42,6 +42,7 @@ from plane.bgtasks.webhook_task import model_activity, webhook_activity
 from plane.utils.exception_logger import log_exception
 from .base import BaseAPIView
 from plane.utils.host import base_host
+from plane.utils.project_membership import add_kimai_user_to_project
 from plane.utils.order_queryset import PROJECT_ORDER_BY_ALLOWLIST, sanitize_order_by
 from plane.api.serializers import (
     ProjectSerializer,
@@ -253,6 +254,8 @@ class ProjectListCreateAPIEndpoint(BaseAPIView):
                             member_id=serializer.instance.project_lead_id,
                             role=20,
                         )
+
+                    add_kimai_user_to_project(serializer.instance)
 
                     State.objects.bulk_create(
                         [

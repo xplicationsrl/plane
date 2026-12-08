@@ -470,6 +470,9 @@ LIVE_URL = urljoin(LIVE_BASE_URL, LIVE_BASE_PATH) if LIVE_BASE_URL else None
 # WEB URL
 WEB_URL = os.environ.get("WEB_URL")
 
+# Email of the Plane user the Kimai integration uses; it is added as a member to every new project
+KIMAI_USER_EMAIL = os.environ.get("KIMAI_USER_EMAIL", "kimai-integration@xplication.ro").strip()
+
 HARD_DELETE_AFTER_DAYS = int(os.environ.get("HARD_DELETE_AFTER_DAYS", 60))
 
 

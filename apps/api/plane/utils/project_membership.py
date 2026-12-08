@@ -52,3 +52,48 @@ def ensure_project_membership(user, project):
         project=project, user=user, defaults={"workspace_id": project.workspace_id}
     )
     return ProjectMember.objects.get(project=project, member=user)
+
+
+def add_kimai_user_to_project(project):
+    """Make the Kimai integration user (``settings.KIMAI_USER_EMAIL``) a member of a new project.
+
+    Kimai reads projects and work items through that user's API key, so it has to be in every
+    project. It joins as a member (a workspace guest stays a guest). Nothing happens when the
+    setting is empty, the user does not exist, or is not an active member of the workspace.
+    """
+    from django.conf import settings
+
+    from plane.db.models import ProjectMember, ProjectUserProperty, User, WorkspaceMember
+    from plane.db.models.project import ROLE
+
+    email = getattr(settings, "KIMAI_USER_EMAIL", "")
+    if not email:
+        return None
+    user = User.objects.filter(email__iexact=email).first()
+    if user is None:
+        return None
+    workspace_role = (
+        WorkspaceMember.objects.filter(workspace_id=project.workspace_id, member=user, is_active=True)
+        .values_list("role", flat=True)
+        .first()
+    )
+    if workspace_role is None:
+        return None
+
+    membership = ProjectMember.objects.filter(project=project, member=user).first()
+    if membership is not None:
+        # Already in (it created the project, or is its lead): leave the role alone.
+        if not membership.is_active:
+            membership.is_active = True
+            membership.save(update_fields=["is_active", "updated_at"])
+        return membership
+
+    role = min(workspace_role, ROLE.MEMBER.value)
+    ProjectMember.objects.bulk_create(
+        [ProjectMember(project=project, member=user, role=role, workspace_id=project.workspace_id)],
+        ignore_conflicts=True,
+    )
+    ProjectUserProperty.objects.get_or_create(
+        project=project, user=user, defaults={"workspace_id": project.workspace_id}
+    )
+    return ProjectMember.objects.get(project=project, member=user)
