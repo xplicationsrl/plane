@@ -150,6 +150,7 @@ export interface IWorkspaceProjectSearchResult {
   identifier: string;
   name: string;
   workspace__slug: string;
+  workspace__name?: string;
 }
 
 export interface IWorkspaceSearchResults {

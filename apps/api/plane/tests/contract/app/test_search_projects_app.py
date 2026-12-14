@@ -4,7 +4,8 @@
 
 """Contract tests for project results in global search (the top search bar).
 
-Global search finds the same projects as the projects list: workspace admins
+Global search finds projects from every workspace the user belongs to, with
+the same rules as that workspace's projects list: workspace admins
 find every project, members also find public projects they have not joined,
 guests only find projects they belong to. Archived projects never show.
 """
@@ -16,7 +17,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from plane.db.models import Project, ProjectMember, User, WorkspaceMember
+from plane.db.models import Project, ProjectMember, User, Workspace, WorkspaceMember
 
 
 def _project(workspace, name, identifier, network=2, **extra):
@@ -85,3 +86,52 @@ class TestGlobalSearchProjects:
     def test_outsider_finds_nothing(self, workspace, projects):
         client = _client_for(workspace, None)
         assert _found(client, workspace) == set()
+
+
+@pytest.fixture
+def other_workspace(db):
+    owner = User.objects.create(email=f"owner-{uuid4().hex[:8]}@plane.so", username=f"owner_{uuid4().hex[:8]}")
+    return Workspace.objects.create(name="Other Workspace", owner=owner, slug=f"other-{uuid4().hex[:8]}")
+
+
+@pytest.fixture
+def other_projects(other_workspace):
+    return {
+        "public": _project(other_workspace, "Findme other public", "OP"),
+        "private": _project(other_workspace, "Findme other private", "OS", network=0),
+    }
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+class TestGlobalSearchProjectsAcrossWorkspaces:
+    def test_finds_projects_in_other_workspaces_by_role(
+        self, session_client, create_user, workspace, projects, other_workspace, other_projects
+    ):
+        WorkspaceMember.objects.create(workspace=other_workspace, member=create_user, role=15)
+
+        rows = session_client.get(
+            f"/api/workspaces/{workspace.slug}/search/", {"entities": "project", "search": "findme"}
+        ).data["results"]["project"]
+
+        # admin here: every project; member there: public ones only
+        assert {row["identifier"] for row in rows} == {"FJ", "FP", "FS", "OP"}
+        # current workspace first, and each row says which workspace it is in
+        assert [row["workspace__slug"] for row in rows][:3] == [workspace.slug] * 3
+        other = next(row for row in rows if row["identifier"] == "OP")
+        assert (other["workspace__slug"], other["workspace__name"]) == (other_workspace.slug, "Other Workspace")
+
+    def test_admin_of_other_workspace_finds_its_private_projects(
+        self, session_client, create_user, workspace, projects, other_workspace, other_projects
+    ):
+        WorkspaceMember.objects.create(workspace=other_workspace, member=create_user, role=20)
+        assert {"OP", "OS"} <= _found(session_client, workspace)
+
+    def test_skips_workspaces_the_user_is_not_in(self, session_client, workspace, projects, other_projects):
+        assert _found(session_client, workspace) == {"FJ", "FP", "FS"}
+
+    def test_skips_workspaces_the_user_left(
+        self, session_client, create_user, workspace, projects, other_workspace, other_projects
+    ):
+        WorkspaceMember.objects.create(workspace=other_workspace, member=create_user, role=20, is_active=False)
+        assert _found(session_client, workspace) == {"FJ", "FP", "FS"}

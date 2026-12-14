@@ -46,6 +46,11 @@ export const PowerKModalSearchResults = observer(function PowerKModalSearchResul
                 value = `${value}-${item.project__identifier}`;
               }
 
+              // projects can come from other workspaces: match on identifier and workspace too
+              if ("identifier" in item) {
+                value = `${value}-${item.identifier}-${item.workspace__name ?? item.workspace__slug}`;
+              }
+
               if ("sequence_id" in item) {
                 value = `${value}-${item.sequence_id}`;
               }

@@ -21,9 +21,25 @@ import type {
   IWorkspaceSearchResult,
 } from "@plane/types";
 import { generateWorkItemLink } from "@plane/utils";
+import { useParams } from "next/navigation";
 // components
 import type { TPowerKSearchResultsKeys } from "@/components/power-k/core/types";
 import { IssueIdentifier, ProjectName } from "@/components/issues/issue-detail/issue-identifier";
+
+/** Project name, plus its workspace when it is not the one you are in */
+function ProjectSearchResultName({ project }: { project: IWorkspaceProjectSearchResult }) {
+  const { workspaceSlug } = useParams();
+  const isOtherWorkspace = !!project.workspace__slug && project.workspace__slug !== workspaceSlug?.toString();
+
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="truncate">{project.name}</span>
+      {isOtherWorkspace && (
+        <span className="shrink-0 text-11 text-placeholder">{project.workspace__name ?? project.workspace__slug}</span>
+      )}
+    </div>
+  );
+}
 
 export type TPowerKSearchResultGroupDetails = {
   icon?: React.ComponentType<{ className?: string }>;
@@ -119,7 +135,7 @@ export const POWER_K_SEARCH_RESULTS_GROUPS_MAP: Record<TPowerKSearchResultsKeys,
   },
   project: {
     icon: ProjectsOutline,
-    itemName: (project: IWorkspaceProjectSearchResult) => project?.name,
+    itemName: (project: IWorkspaceProjectSearchResult) => <ProjectSearchResultName project={project} />,
     path: (project: IWorkspaceProjectSearchResult) => `/${project?.workspace__slug}/projects/${project?.id}/issues/`,
     title: "Projects",
   },

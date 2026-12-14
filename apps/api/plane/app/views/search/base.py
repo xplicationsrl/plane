@@ -68,27 +68,35 @@ class GlobalSearchEndpoint(BaseAPIView):
             for field in fields:
                 q |= Q(**{f"{field}__icontains": query})
 
-        # Same visibility as the projects list (ProjectViewSet.list): admins
-        # find every project, members also find public projects they have not
-        # joined, guests only find their own. Opening one they have not joined
-        # shows the join screen.
-        projects = Project.objects.filter(q, archived_at__isnull=True, workspace__slug=slug)
+        # Projects from every workspace the user belongs to, with the same
+        # visibility as each workspace's projects list (ProjectViewSet.list):
+        # admins find every project, members also find public projects they
+        # have not joined, guests only find their own. Opening one they have
+        # not joined shows the join screen. The current workspace comes first.
+        workspace_ids = WorkspaceMember.objects.filter(member=self.request.user, is_active=True)
         joined = Q(
             project_projectmember__member=self.request.user,
             project_projectmember__is_active=True,
             project_projectmember__deleted_at__isnull=True,
+            workspace_id__in=workspace_ids.values("workspace_id"),
         )
-        role = (
-            WorkspaceMember.objects.filter(member=self.request.user, workspace__slug=slug, is_active=True)
-            .values_list("role", flat=True)
-            .first()
+        public = Q(
+            network=2,
+            workspace_id__in=workspace_ids.filter(role__gte=ROLE.MEMBER.value).values("workspace_id"),
         )
-        if role is None or role <= ROLE.GUEST.value:
-            projects = projects.filter(joined)
-        elif role < ROLE.ADMIN.value:
-            projects = projects.filter(joined | Q(network=2))
+        admin = Q(workspace_id__in=workspace_ids.filter(role__gte=ROLE.ADMIN.value).values("workspace_id"))
 
-        return projects.order_by("-created_at").distinct().values("name", "id", "identifier", "workspace__slug")
+        return (
+            Project.objects.filter(q, joined | public | admin, archived_at__isnull=True)
+            .annotate(
+                in_current_workspace=Case(
+                    When(workspace__slug=slug, then=Value(0)), default=Value(1), output_field=models.IntegerField()
+                )
+            )
+            .order_by("in_current_workspace", "-created_at")
+            .distinct()
+            .values("name", "id", "identifier", "workspace__slug", "workspace__name")
+        )
 
     def filter_issues(self, query, slug, project_id, workspace_search):
         fields = ["name", "sequence_id", "project__identifier"]
