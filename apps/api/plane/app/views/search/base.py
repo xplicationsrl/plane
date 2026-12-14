@@ -67,18 +67,28 @@ class GlobalSearchEndpoint(BaseAPIView):
         if query:
             for field in fields:
                 q |= Q(**{f"{field}__icontains": query})
-        return (
-            Project.objects.filter(
-                q,
-                project_projectmember__member=self.request.user,
-                project_projectmember__is_active=True,
-                archived_at__isnull=True,
-                workspace__slug=slug,
-            )
-            .order_by("-created_at")
-            .distinct()
-            .values("name", "id", "identifier", "workspace__slug")
+
+        # Same visibility as the projects list (ProjectViewSet.list): admins
+        # find every project, members also find public projects they have not
+        # joined, guests only find their own. Opening one they have not joined
+        # shows the join screen.
+        projects = Project.objects.filter(q, archived_at__isnull=True, workspace__slug=slug)
+        joined = Q(
+            project_projectmember__member=self.request.user,
+            project_projectmember__is_active=True,
+            project_projectmember__deleted_at__isnull=True,
         )
+        role = (
+            WorkspaceMember.objects.filter(member=self.request.user, workspace__slug=slug, is_active=True)
+            .values_list("role", flat=True)
+            .first()
+        )
+        if role is None or role <= ROLE.GUEST.value:
+            projects = projects.filter(joined)
+        elif role < ROLE.ADMIN.value:
+            projects = projects.filter(joined | Q(network=2))
+
+        return projects.order_by("-created_at").distinct().values("name", "id", "identifier", "workspace__slug")
 
     def filter_issues(self, query, slug, project_id, workspace_search):
         fields = ["name", "sequence_id", "project__identifier"]
