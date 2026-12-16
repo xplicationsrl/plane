@@ -48,7 +48,21 @@
       "description": "Stay in the loop on Work items you are subscribed to. Enable this to get notified.",
       "select_default_view": "Select default view",
       "compact": "Compact",
-      "full": "Full Screen"
+      "full": "Full Screen",
+      "push": {
+        "heading": "Push notifications",
+        "description": "Get system notifications for activity on your work items, even when Xplication is closed.",
+        "toggle_title": "Notifications on this device",
+        "toggle_description": "This setting applies only to this browser or installed app.",
+        "send_test": "Send a test notification",
+        "test_sent": "Test notification sent.",
+        "test_failed": "The test notification could not be sent.",
+        "update_failed": "Push notifications could not be updated.",
+        "unsupported": "This browser does not support push notifications.",
+        "ios_install": "On iPhone and iPad, open Xplication in Safari, tap Share, choose Add to Home Screen, then enable notifications from the installed app.",
+        "denied": "Notifications are blocked. Allow them in your browser or system settings and try again.",
+        "not_configured": "Push notifications are not configured on this server."
+      }
     },
     "security": {
       "heading": "Security"

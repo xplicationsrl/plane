@@ -15,6 +15,7 @@ import { EmailSettingsLoader } from "@/components/ui/loader/settings/email";
 import { UserService } from "@/services/user.service";
 // local imports
 import { NotificationsProfileSettingsForm } from "./email-notification-form";
+import { PushNotificationSettings } from "./push-notification-settings";
 
 const userService = new UserService();
 
@@ -38,6 +39,7 @@ export const NotificationsProfileSettings = observer(function NotificationsProfi
       <div className="mt-7">
         <NotificationsProfileSettingsForm data={data} />
       </div>
+      <PushNotificationSettings />
     </div>
   );
 });

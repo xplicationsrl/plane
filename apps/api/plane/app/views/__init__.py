@@ -244,6 +244,7 @@ from .webhook.base import (
 from .error_404 import custom_404_view
 
 from .notification.base import MarkAllReadNotificationViewSet
+from .notification.push import PushSubscriptionEndpoint, PushSubscriptionTestEndpoint
 from .user.base import AccountEndpoint, ProfileEndpoint, UserSessionEndpoint
 
 from .timezone.base import TimezoneEndpoint

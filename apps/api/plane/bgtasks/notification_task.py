@@ -26,6 +26,8 @@ from plane.db.models import (
 )
 from django.db.models import Subquery
 
+from plane.bgtasks.push_notification_task import queue_push_notifications
+
 # Third Party imports
 from celery import shared_task
 from bs4 import BeautifulSoup
@@ -668,6 +670,7 @@ def notifications(
             # Bulk create notifications
             Notification.objects.bulk_create(bulk_notifications, batch_size=100)
             EmailNotificationLog.objects.bulk_create(bulk_email_logs, batch_size=100, ignore_conflicts=True)
+            queue_push_notifications(bulk_notifications)
         return
     except Exception as e:
         print(e)
