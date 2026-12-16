@@ -10,6 +10,8 @@ import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 
 import polyfills from "@/lib/polyfills";
+// oxlint-disable-next-line import/no-unassigned-import -- registers the early beforeinstallprompt listener
+import "@/lib/pwa-install";
 import { isStaleAssetErrorMessage, recoverFromStaleAsset } from "@/lib/stale-asset-error";
 
 void polyfills;
@@ -38,6 +40,7 @@ if (import.meta.env.PROD) {
 // clearing it.
 void initPromise
   .catch(() => {})
+  // oxlint-disable-next-line promise/always-return -- terminal step, hydration returns nothing
   .then(() => {
     startTransition(() => {
       hydrateRoot(

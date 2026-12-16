@@ -729,7 +729,15 @@
     "developer": "Developer",
     "work_structure": "Work structure",
     "execution": "Execution",
-    "administration": "Administration"
+    "administration": "Administration",
+    "pwa_install": {
+      "title": "Install Xplication",
+      "description": "Open it in its own window and get notifications like a native app.",
+      "ios": "Tap Share, choose Add to Home Screen, then open Xplication from the new icon to get notifications.",
+      "macos_safari": "In the Safari menu bar, choose File, then Add to Dock to use it as an app and get notifications.",
+      "install": "Install",
+      "dismiss": "Don't show this again"
+    }
   },
   "chart": {
     "x_axis": "X-axis",
