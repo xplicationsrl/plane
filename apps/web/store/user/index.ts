@@ -14,6 +14,7 @@ import type { RootStore } from "@/store/root.store";
 import type { IUserPermissionStore } from "@/store/user/base-permissions.store";
 import { UserPermissionStore } from "@/store/user/base-permissions.store";
 // services
+import { disablePushOnSignOut } from "@/lib/push-notifications";
 import { AuthService } from "@/services/auth.service";
 import { UserService } from "@/services/user.service";
 // stores
@@ -261,6 +262,7 @@ export class UserStore implements IUserStore {
    * @returns {Promise<void>}
    */
   signOut = async (): Promise<void> => {
+    await disablePushOnSignOut();
     await this.authService.signOut(API_BASE_URL);
     this.store.resetOnSignOut();
   };

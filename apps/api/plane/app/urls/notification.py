@@ -10,6 +10,8 @@ from plane.app.views import (
     UnreadNotificationEndpoint,
     MarkAllReadNotificationViewSet,
     UserNotificationPreferenceEndpoint,
+    PushSubscriptionEndpoint,
+    PushSubscriptionTestEndpoint,
 )
 
 
@@ -48,5 +50,15 @@ urlpatterns = [
         "users/me/notification-preferences/",
         UserNotificationPreferenceEndpoint.as_view(),
         name="user-notification-preferences",
+    ),
+    path(
+        "users/me/push-subscriptions/",
+        PushSubscriptionEndpoint.as_view(),
+        name="user-push-subscriptions",
+    ),
+    path(
+        "users/me/push-subscriptions/test/",
+        PushSubscriptionTestEndpoint.as_view(),
+        name="user-push-subscriptions-test",
     ),
 ]
