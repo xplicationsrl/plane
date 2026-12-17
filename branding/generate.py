@@ -65,9 +65,39 @@ def save(im: Image.Image, rel: str) -> None:
     print(f"wrote {rel} ({path.stat().st_size} B)")
 
 
+def recolor(im: Image.Image) -> Image.Image:
+    """Shift the brand hues so the mark differs from the xplication.ro / Kimai logo:
+    green (~90deg) -> teal (~170deg), blue (~197deg) -> indigo (~232deg). Saturation, value and
+    alpha are untouched; near-black text and white/transparent pixels are unaffected."""
+    a = np.asarray(im.convert("RGBA")).astype(np.float64)
+    rgb = a[..., :3] / 255.0
+    mx, mn = rgb.max(axis=2), rgb.min(axis=2)
+    d = mx - mn
+    safe = np.where(d > 0, d, 1.0)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    h = np.where(mx == r, ((g - b) / safe) % 6, np.where(mx == g, (b - r) / safe + 2, (r - g) / safe + 4)) * 60.0
+    h = np.where(d > 0, h, 0.0)
+    # piecewise-linear hue map, identity outside the shifted range
+    h2 = np.interp(h, [0, 60, 90, 197, 260, 360], [0, 60, 170, 232, 260, 360])
+    s_ = np.where(mx > 0, d / np.where(mx > 0, mx, 1.0), 0.0)
+    c = mx * s_
+    hp = h2 / 60.0
+    x = c * (1 - np.abs(hp % 2 - 1))
+    z = np.zeros_like(c)
+    sector = np.floor(hp).astype(int) % 6
+    lut = [(c, x, z), (x, c, z), (z, c, x), (z, x, c), (x, z, c), (c, z, x)]
+    out = np.empty_like(rgb)
+    for k, (rr, gg, bb) in enumerate(lut):
+        m = sector == k
+        out[..., 0][m], out[..., 1][m], out[..., 2][m] = rr[m], gg[m], bb[m]
+    out += (mx - c)[..., None]
+    a[..., :3] = np.clip(out * 255.0, 0, 255).round()
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
 # --- sources -------------------------------------------------------------------
-mark = crop_to_content(white_to_alpha(Image.open(src / "xplication-icon.jpeg")))
-logo = crop_to_content(Image.open(src / "xplication-logo.png").convert("RGBA"))
+mark = recolor(crop_to_content(white_to_alpha(Image.open(src / "xplication-icon.jpeg"))))
+logo = recolor(crop_to_content(Image.open(src / "xplication-logo.png").convert("RGBA")))
 
 arr = np.asarray(logo).astype(np.int16)
 rgb, alpha = arr[..., :3], arr[..., 3]
