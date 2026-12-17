@@ -4,6 +4,7 @@
  * See the LICENSE file for details.
  */
 
+import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { Links, Meta, Outlet, Scripts } from "react-router";
 import type { LinksFunction } from "react-router";
@@ -55,6 +56,36 @@ export const links: LinksFunction = () => [
   },
 ];
 
+// Keeps <meta name="theme-color"> (the installed app's title bar / mobile status bar) in sync with
+// the active app theme, including the custom theme, instead of following the OS color scheme.
+function ThemeColorSync() {
+  const { resolvedTheme } = useTheme();
+
+  useEffect(() => {
+    // next-themes applies the theme attribute in its own effect, which runs after this child's:
+    // wait a frame so the new theme's CSS variables are in place before reading the color.
+    const frame = requestAnimationFrame(() => {
+      const probe = document.createElement("div");
+      probe.className = "bg-canvas";
+      probe.style.display = "none";
+      document.body.appendChild(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      if (!color || color === "rgba(0, 0, 0, 0)") return;
+      let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.name = "theme-color";
+        document.head.appendChild(meta);
+      }
+      meta.content = color;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [resolvedTheme]);
+
+  return null;
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
@@ -76,6 +107,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div id="context-menu-portal" />
         <div id="editor-portal" />
         <ThemeProvider themes={["light", "dark", "light-contrast", "dark-contrast", "custom"]} defaultTheme="system">
+          <ThemeColorSync />
           {children}
         </ThemeProvider>
         <Scripts />
